@@ -6,9 +6,8 @@ pub mod diagnostics;
 #[cfg(test)]
 mod tests {
     use tokio::task;
-    use crate::message_service::MessageService;
     use crate::router::TxRouter;
-    use crate::types::{Message, Transaction};
+    use crate::types::Transaction;
 
     #[tokio::test]
     async fn test_submit_and_count() {

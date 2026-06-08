@@ -22,20 +22,23 @@ impl TxRouter {
         }
     }
 
-    // -------------------------
-    // Handles incoming transaction submissions
-    // -------------------------
     pub async fn submit(&self, tx: Transaction) {
-        let mut pending = self.pending.lock().await;
         let seen = self.seen.lock().await;
-
+        
         if seen.contains(&tx.id) {
             return;
         }
-
+        
+        let mut pending = self.pending.lock().await;
+        
+        for p in pending.iter() {
+            if p.id == tx.id {
+                return;
+            }
+        }
+        
         pending.push(tx);
     }
-
 
     pub async fn build_batch(&self, limit: usize) -> Option<Batch> {
         let mut pending = self.pending.lock().await;
@@ -44,7 +47,13 @@ impl TxRouter {
             return None;
         }
 
-        let items = pending.drain(0..limit).collect::<Vec<_>>();
+        let take = limit.min(pending.len());
+        let items = pending.drain(0..take).collect::<Vec<_>>();
+        
+        let mut seen = self.seen.lock().await;
+        for tx in &items {
+            seen.insert(tx.id);
+        }
 
         let mut counter = self.batch_counter.lock().await;
 
@@ -58,14 +67,25 @@ impl TxRouter {
         Some(batch)
     }
 
- 
     pub async fn mark_failed(&self, tx_id: u64) {
+        let seen = self.seen.lock().await;
+        
+        if seen.contains(&tx_id) {
+            return;
+        }
+        
+        let pending = self.pending.lock().await;
+        
+        for p in pending.iter() {
+            if p.id == tx_id {
+                return;
+            }
+        }
+        
         let mut failed = self.failed.lock().await;
-
         failed.insert(tx_id, 1);
     }
 
- 
     pub async fn finalize_batch(&self, batch: Batch) {
         let mut seen = self.seen.lock().await;
 
