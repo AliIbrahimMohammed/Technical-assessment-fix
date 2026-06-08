@@ -27,22 +27,22 @@ mod tests {
     
     #[tokio::test]
     async fn test_batch_creation() {
-        let message_service = MessageService::new();
+        let router = TxRouter::new();
 
-        for i in 1..8 {
-            message_service.send_message(Message {
+        for i in 0..5 {
+            router.submit(Transaction {
                 id: i,
-                sender: "alice".to_string(),
-                content: format!("Message number {}", i),
+                wallet: "user".into(),
+                value: 10,
             }).await;
         }
 
-        let group = message_service.create_group(4).await.unwrap();
+        let batch = router.build_batch(3).await.unwrap();
 
-        assert_eq!(group.messages.len(), 4);
-        assert_eq!(message_service.pending_messages_count().await, 3);
+        assert_eq!(batch.transactions.len(), 3);
+        assert_eq!(router.pending_count().await, 2);
     }
-
+    
     #[tokio::test]
     async fn test_finalize_marks_seen() {
         let router = TxRouter::new();
@@ -75,7 +75,6 @@ mod tests {
         assert_eq!(router.failed_count().await, 1);
     }
 
-    
     #[tokio::test]
     async fn test_concurrent_submissions() {
         let router = TxRouter::new();
